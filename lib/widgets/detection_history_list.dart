@@ -92,7 +92,7 @@ class DetectionHistoryList extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Say "${controller.targetKeyword}" into the microphone to trigger an action.',
+                  'Say "${controller.targetKeyword}", "hey humbl", or "humble" into the microphone to trigger an action.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
@@ -164,11 +164,30 @@ class DetectionHistoryList extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  '${(item.confidence * 100).toStringAsFixed(0)}% match',
+                                  '${item.formattedSimilarity} match',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
                                     color: theme.colorScheme.onSecondaryContainer,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.teal.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '⚡ ${item.formattedEnergy}',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.teal.shade800,
                                   ),
                                 ),
                               ),
@@ -182,7 +201,16 @@ class DetectionHistoryList extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.matchType,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
                           Text(
                             'Transcript: "${item.fullTranscript}"',
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -200,10 +228,10 @@ class DetectionHistoryList extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                item.engineName,
+                                '${item.engineName} • Target: "${item.targetKeyword}"',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: theme.colorScheme.primary,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),

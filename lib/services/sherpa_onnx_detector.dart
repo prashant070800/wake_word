@@ -101,6 +101,11 @@ class SherpaOnnxDetector implements VoiceDetectorService {
     String? fullTranscript,
     double soundEnergy = 0.85,
   }) {
+    if (_enableEnergyGating && soundEnergy < _energyThreshold) {
+      return;
+    }
+    _onSoundLevel?.call(-12.0, soundEnergy, soundEnergy >= _energyThreshold);
+
     final now = DateTime.now();
     if (_lastDetectionTime == null ||
         now.difference(_lastDetectionTime!) > _debounceDuration) {

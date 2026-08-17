@@ -52,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.info_outline_rounded),
-                tooltip: 'About Engines',
+                tooltip: 'How Detection Works',
                 onPressed: () => _showAboutDialog(context),
               ),
             ],
@@ -101,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Icon(Icons.sensors_rounded),
             SizedBox(width: 8),
-            Text('Voice Detection Modes'),
+            Text('Wake Word Detection'),
           ],
         ),
         content: const SingleChildScrollView(
@@ -110,32 +110,32 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '1. Native STT (Android / iOS)',
+                '⚡ Sound Energy Gating (VAD)',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               SizedBox(height: 4),
               Text(
-                'Uses the built-in Android SpeechRecognizer / Apple SFSpeechRecognizer with continuous listening and phonetic matching for "humbl" and "humble".',
+                'Audio energy is continuously monitored. Only when speech energy exceeds the noise floor threshold does the word matcher activate.',
                 style: TextStyle(fontSize: 13),
               ),
               SizedBox(height: 12),
               Text(
-                '2. Sherpa-ONNX',
+                '🎯 Similarity & Phonetic Matching',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               SizedBox(height: 4),
               Text(
-                'Uses offline on-device neural network models from k2-fsa for embedded keyword spotting.',
+                'Matches variations such as "hey humbl", "humbl", "humble", "hey humble", and "humbel" using Levenshtein distance and Metaphone/Soundex phonetic equivalence.',
                 style: TextStyle(fontSize: 13),
               ),
               SizedBox(height: 12),
               Text(
-                '3. Simulator Mode',
+                '⚙️ Engines Supported',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               SizedBox(height: 4),
               Text(
-                'Allows simulating detections directly without requiring a real microphone or emulator permissions.',
+                '• Native STT (Android SpeechRecognizer / Apple SFSpeechRecognizer)\n• Sherpa-ONNX (Offline on-device KWS)\n• Simulator Mode (Instant test runner)',
                 style: TextStyle(fontSize: 13),
               ),
             ],

@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
-import 'package:speech_recognition_result.dart' as stt;
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../models/detection_event.dart';
@@ -170,7 +170,7 @@ class NativeSttDetector implements VoiceDetectorService {
     return (raw / 100.0).clamp(0.0, 1.0);
   }
 
-  void _processSpeechResult(stt.SpeechRecognitionResult result) {
+  void _processSpeechResult(SpeechRecognitionResult result) {
     final rawWords = result.recognizedWords;
     _onPartialResult?.call(rawWords);
 

@@ -44,6 +44,7 @@ class DetectionBanner extends StatelessWidget {
             : null,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(10),
@@ -90,15 +91,72 @@ class DetectionBanner extends StatelessWidget {
                 Text(
                   '"${lastEvent?.detectedPhrase ?? controller.targetKeyword}"',
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: isTriggered ? Colors.white : theme.colorScheme.onSurface,
                   ),
                 ),
+                const SizedBox(height: 6),
                 if (lastEvent != null) ...[
-                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isTriggered
+                              ? Colors.black.withValues(alpha: 0.25)
+                              : theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '🎯 Similarity: ${lastEvent.formattedSimilarity}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isTriggered ? Colors.white : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isTriggered
+                              ? Colors.black.withValues(alpha: 0.25)
+                              : theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '⚡ Energy: ${lastEvent.formattedEnergy}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isTriggered ? Colors.white : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isTriggered
+                              ? Colors.black.withValues(alpha: 0.25)
+                              : theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          lastEvent.matchType,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: isTriggered ? Colors.white.withValues(alpha: 0.9) : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
                   Text(
-                    'Engine: ${lastEvent.engineName} • Confidence: ${(lastEvent.confidence * 100).toStringAsFixed(0)}%',
+                    'Engine: ${lastEvent.engineName} • Target: "${lastEvent.targetKeyword}"',
                     style: TextStyle(
                       fontSize: 11,
                       color: isTriggered

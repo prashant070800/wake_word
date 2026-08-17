@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../controllers/voice_detection_controller.dart';
 import '../models/engine_type.dart';
 
-class EngineSelectorCard extends StatelessWidget {
+class EngineSelectorCard extends StatefulWidget {
   final VoiceDetectionController controller;
 
   const EngineSelectorCard({
@@ -11,9 +11,17 @@ class EngineSelectorCard extends StatelessWidget {
   });
 
   @override
+  State<EngineSelectorCard> createState() => _EngineSelectorCardState();
+}
+
+class _EngineSelectorCardState extends State<EngineSelectorCard> {
+  bool _isAdvancedExpanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final selectedType = controller.selectedEngineType;
+    final c = widget.controller;
+    final selectedType = c.selectedEngineType;
 
     return Card(
       elevation: 0,
@@ -37,52 +45,28 @@ class EngineSelectorCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Detection Engine & Keyword',
+                  'Engine & Wake Word Target',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const Spacer(),
-                // Target word chip
-                InkWell(
-                  onTap: () => _showKeywordDialog(context),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.radar_rounded,
-                          size: 14,
-                          color: theme.colorScheme.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Word: "${controller.targetKeyword}"',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.edit,
-                          size: 12,
-                          color: theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.7),
-                        ),
-                      ],
-                    ),
+                IconButton(
+                  icon: Icon(
+                    _isAdvancedExpanded ? Icons.tune : Icons.tune_outlined,
+                    size: 18,
+                    color: _isAdvancedExpanded ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
                   ),
+                  tooltip: 'Adjust Energy & Similarity Thresholds',
+                  onPressed: () {
+                    setState(() {
+                      _isAdvancedExpanded = !_isAdvancedExpanded;
+                    });
+                  },
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
             // Dropdown Selector Container
             Container(
@@ -111,18 +95,12 @@ class EngineSelectorCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  type.displayName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              type.displayName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
                             ),
                           ),
                         ],
@@ -131,29 +109,148 @@ class EngineSelectorCard extends StatelessWidget {
                   }).toList(),
                   onChanged: (EngineType? newType) {
                     if (newType != null) {
-                      controller.setEngine(newType);
+                      c.setEngine(newType);
                     }
                   },
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
 
-            // Engine description caption
-            Text(
-              selectedType.description,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            // Preset Target Keyword Chips
+            Row(
+              children: [
+                Text(
+                  'Target:',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildKeywordChip('humbl'),
+                        const SizedBox(width: 6),
+                        _buildKeywordChip('hey humbl'),
+                        const SizedBox(width: 6),
+                        _buildKeywordChip('humble'),
+                        const SizedBox(width: 6),
+                        _buildKeywordChip('hey humble'),
+                        const SizedBox(width: 6),
+                        ActionChip(
+                          avatar: const Icon(Icons.edit, size: 12),
+                          label: const Text('Custom', style: TextStyle(fontSize: 11)),
+                          onPressed: () => _showKeywordDialog(context),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
+
+            // Expandable Energy & Similarity Sensitivity Settings
+            if (_isAdvancedExpanded) ...[
+              const SizedBox(height: 12),
+              const Divider(),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.sensors_rounded, size: 16, color: theme.colorScheme.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Energy & Similarity Thresholds',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // 1. Energy Gating Toggle
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Energy Gating (VAD)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: const Text('Only run similarity match when speech sound energy is detected', style: TextStyle(fontSize: 11)),
+                value: c.enableEnergyGating,
+                onChanged: (val) => c.setEnableEnergyGating(val),
+              ),
+
+              // 2. Sound Energy Threshold Slider
+              if (c.enableEnergyGating) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Sound Energy Gate Level:', style: theme.textTheme.bodySmall),
+                    Text(
+                      '${(c.energyThreshold * 100).toStringAsFixed(0)}% (Min sound level)',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: c.energyThreshold,
+                  min: 0.05,
+                  max: 0.50,
+                  divisions: 9,
+                  label: '${(c.energyThreshold * 100).toStringAsFixed(0)}%',
+                  onChanged: (val) => c.setEnergyThreshold(val),
+                ),
+              ],
+
+              // 3. Keyword Similarity Threshold Slider
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Fuzzy Similarity Threshold:', style: theme.textTheme.bodySmall),
+                  Text(
+                    '${(c.similarityThreshold * 100).toStringAsFixed(0)}% Match',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                  ),
+                ],
+              ),
+              Slider(
+                value: c.similarityThreshold,
+                min: 0.60,
+                max: 0.95,
+                divisions: 7,
+                label: '${(c.similarityThreshold * 100).toStringAsFixed(0)}%',
+                onChanged: (val) => c.setSimilarityThreshold(val),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
+  Widget _buildKeywordChip(String keyword) {
+    final theme = Theme.of(context);
+    final isSelected = widget.controller.targetKeyword.toLowerCase() == keyword.toLowerCase();
+
+    return FilterChip(
+      selected: isSelected,
+      label: Text(keyword),
+      labelStyle: TextStyle(
+        fontSize: 11,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+      ),
+      onSelected: (_) => widget.controller.setTargetKeyword(keyword),
+      visualDensity: VisualDensity.compact,
+      selectedColor: theme.colorScheme.primaryContainer,
+      checkmarkColor: theme.colorScheme.onPrimaryContainer,
+    );
+  }
+
   void _showKeywordDialog(BuildContext context) {
-    final textController = TextEditingController(text: controller.targetKeyword);
+    final textController = TextEditingController(text: widget.controller.targetKeyword);
 
     showDialog(
       context: context,
@@ -164,7 +261,7 @@ class EngineSelectorCard extends StatelessWidget {
           autofocus: true,
           decoration: const InputDecoration(
             labelText: 'Wake Word / Keyword',
-            hintText: 'e.g. humbl, alexa, hey jarvis',
+            hintText: 'e.g. humbl, hey humbl, humble, alexa',
             border: OutlineInputBorder(),
           ),
         ),
@@ -176,7 +273,7 @@ class EngineSelectorCard extends StatelessWidget {
           FilledButton(
             onPressed: () {
               if (textController.text.trim().isNotEmpty) {
-                controller.setTargetKeyword(textController.text.trim());
+                widget.controller.setTargetKeyword(textController.text.trim());
               }
               Navigator.pop(ctx);
             },
