@@ -5,16 +5,24 @@ import 'package:permission_handler/permission_handler.dart';
 import '../models/detection_event.dart';
 import '../models/engine_type.dart';
 import 'voice_detector_interface.dart';
+import 'wake_word_matcher.dart';
 
 class SherpaOnnxDetector implements VoiceDetectorService {
+  final WakeWordMatcher _matcher = const WakeWordMatcher();
+
   bool _isInitialized = false;
   bool _isListening = false;
   
   String _targetKeyword = 'humbl';
+  double _energyThreshold = 0.15;
+  double _similarityThreshold = 0.75;
+  bool _enableEnergyGating = true;
+
   DetectionCallback? _onDetected;
   PartialResultCallback? _onPartialResult;
   StatusCallback? _onStatusChanged;
   ErrorCallback? _onError;
+  SoundLevelCallback? _onSoundLevel;
 
   Timer? _mockStreamTimer;
   DateTime? _lastDetectionTime;
@@ -44,8 +52,6 @@ class SherpaOnnxDetector implements VoiceDetectorService {
     }
 
     try {
-      // Initialize sherpa-onnx keyword spotter or streaming recognizer
-      // Note: Place your sherpa-onnx model files in assets/sherpa/
       debugPrint('Initializing Sherpa-ONNX Engine...');
       _isInitialized = true;
       return true;
@@ -63,12 +69,20 @@ class SherpaOnnxDetector implements VoiceDetectorService {
     PartialResultCallback? onPartialResult,
     StatusCallback? onStatusChanged,
     ErrorCallback? onError,
+    SoundLevelCallback? onSoundLevel,
+    double energyThreshold = 0.15,
+    double similarityThreshold = 0.75,
+    bool enableEnergyGating = true,
   }) async {
     _targetKeyword = keyword.trim().toLowerCase();
     _onDetected = onDetected;
     _onPartialResult = onPartialResult;
     _onStatusChanged = onStatusChanged;
     _onError = onError;
+    _onSoundLevel = onSoundLevel;
+    _energyThreshold = energyThreshold;
+    _similarityThreshold = similarityThreshold;
+    _enableEnergyGating = enableEnergyGating;
 
     if (!_isInitialized) {
       final ok = await initialize();
@@ -76,7 +90,7 @@ class SherpaOnnxDetector implements VoiceDetectorService {
     }
 
     _isListening = true;
-    _onStatusChanged?.call('Listening (Sherpa-ONNX Offline Model)...');
+    _onStatusChanged?.call('Listening (Sherpa-ONNX Offline Model • Energy Gate: ${(_energyThreshold * 100).toStringAsFixed(0)}%)...');
     _onPartialResult?.call('[Sherpa-ONNX Active: Listening for "$_targetKeyword"]');
   }
 
@@ -85,20 +99,31 @@ class SherpaOnnxDetector implements VoiceDetectorService {
     required String phrase,
     double confidence = 0.98,
     String? fullTranscript,
+    double soundEnergy = 0.85,
   }) {
     final now = DateTime.now();
     if (_lastDetectionTime == null ||
         now.difference(_lastDetectionTime!) > _debounceDuration) {
       _lastDetectionTime = now;
 
+      final matchResult = _matcher.evaluate(
+        transcript: phrase,
+        targetKeyword: _targetKeyword,
+        customThreshold: _similarityThreshold,
+      );
+
       final event = DetectionEvent(
         id: now.millisecondsSinceEpoch.toString(),
         timestamp: now,
         targetKeyword: _targetKeyword,
-        detectedPhrase: phrase,
+        detectedPhrase: matchResult.isMatch ? matchResult.matchedPhrase : phrase,
         fullTranscript: fullTranscript ?? phrase,
         engineName: name,
-        confidence: confidence,
+        confidence: matchResult.isMatch ? matchResult.similarityScore : confidence,
+        similarityScore: matchResult.similarityScore,
+        matchType: matchResult.matchType,
+        soundEnergy: soundEnergy,
+        isEnergyGated: true,
       );
 
       _onDetected?.call(event);

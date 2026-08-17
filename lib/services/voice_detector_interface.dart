@@ -5,6 +5,7 @@ typedef DetectionCallback = void Function(DetectionEvent event);
 typedef PartialResultCallback = void Function(String partialText);
 typedef StatusCallback = void Function(String status);
 typedef ErrorCallback = void Function(String error);
+typedef SoundLevelCallback = void Function(double rawLevel, double normalizedEnergy, bool isVoiceActive);
 
 abstract class VoiceDetectorService {
   EngineType get engineType;
@@ -19,6 +20,10 @@ abstract class VoiceDetectorService {
     PartialResultCallback? onPartialResult,
     StatusCallback? onStatusChanged,
     ErrorCallback? onError,
+    SoundLevelCallback? onSoundLevel,
+    double energyThreshold = 0.15,
+    double similarityThreshold = 0.75,
+    bool enableEnergyGating = true,
   });
 
   Future<void> stopListening();

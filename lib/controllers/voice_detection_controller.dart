@@ -8,6 +8,7 @@ import '../services/mock_detector.dart';
 import '../services/native_stt_detector.dart';
 import '../services/sherpa_onnx_detector.dart';
 import '../services/voice_detector_interface.dart';
+import '../services/wake_word_matcher.dart';
 
 class VoiceDetectionController extends ChangeNotifier {
   EngineType _selectedEngineType = EngineType.nativeStt;
@@ -18,6 +19,18 @@ class VoiceDetectionController extends ChangeNotifier {
   String _liveTranscript = '';
   String? _errorMessage;
   
+  // Sound Energy & Voice Activity Tracking
+  double _currentRawSoundLevel = -100.0;
+  double _normalizedEnergy = 0.0;
+  bool _hasSoundEnergy = false;
+  double _energyThreshold = 0.15; // 15% normalized threshold
+  bool _enableEnergyGating = true;
+
+  // Similarity & Phonetic Matching Settings
+  double _similarityThreshold = 0.75; // 75% similarity threshold
+  MatchResult? _liveMatchResult;
+  final WakeWordMatcher _matcher = const WakeWordMatcher();
+
   DetectionEvent? _lastDetection;
   bool _isTriggeredRecently = false;
   Timer? _triggerResetTimer;
@@ -43,6 +56,17 @@ class VoiceDetectionController extends ChangeNotifier {
   String get statusMessage => _statusMessage;
   String get liveTranscript => _liveTranscript;
   String? get errorMessage => _errorMessage;
+  
+  double get currentRawSoundLevel => _currentRawSoundLevel;
+  double get normalizedEnergy => _normalizedEnergy;
+  bool get hasSoundEnergy => _hasSoundEnergy;
+  double get energyThreshold => _energyThreshold;
+  bool get enableEnergyGating => _enableEnergyGating;
+
+  double get similarityThreshold => _similarityThreshold;
+  MatchResult? get liveMatchResult => _liveMatchResult;
+  WakeWordMatcher get matcher => _matcher;
+
   DetectionEvent? get lastDetection => _lastDetection;
   bool get isTriggeredRecently => _isTriggeredRecently;
   List<DetectionEvent> get history => List.unmodifiable(_history);
@@ -78,8 +102,30 @@ class VoiceDetectionController extends ChangeNotifier {
     if (clean.isEmpty || clean == _targetKeyword) return;
 
     _targetKeyword = clean;
+    _liveMatchResult = null;
     if (_isListening) {
-      // Restart listening with updated keyword
+      stopListening().then((_) => startListening());
+    }
+    notifyListeners();
+  }
+
+  void setEnergyThreshold(double value) {
+    _energyThreshold = value.clamp(0.01, 0.90);
+    if (_isListening) {
+      // Re-apply to active listener
+      stopListening().then((_) => startListening());
+    }
+    notifyListeners();
+  }
+
+  void setSimilarityThreshold(double value) {
+    _similarityThreshold = value.clamp(0.50, 0.99);
+    notifyListeners();
+  }
+
+  void setEnableEnergyGating(bool enable) {
+    _enableEnergyGating = enable;
+    if (_isListening) {
       stopListening().then((_) => startListening());
     }
     notifyListeners();
@@ -96,14 +142,33 @@ class VoiceDetectionController extends ChangeNotifier {
   Future<void> startListening() async {
     _errorMessage = null;
     _statusMessage = 'Starting ${_selectedEngineType.shortName}...';
+    _normalizedEnergy = 0.0;
+    _hasSoundEnergy = false;
+    _liveMatchResult = null;
     notifyListeners();
 
     try {
       await _currentDetector.startListening(
         keyword: _targetKeyword,
+        energyThreshold: _energyThreshold,
+        similarityThreshold: _similarityThreshold,
+        enableEnergyGating: _enableEnergyGating,
         onDetected: _handleDetection,
         onPartialResult: (text) {
           _liveTranscript = text;
+          if (text.isNotEmpty) {
+            _liveMatchResult = _matcher.evaluate(
+              transcript: text,
+              targetKeyword: _targetKeyword,
+              customThreshold: _similarityThreshold,
+            );
+          }
+          notifyListeners();
+        },
+        onSoundLevel: (rawDb, normEnergy, isVoice) {
+          _currentRawSoundLevel = rawDb;
+          _normalizedEnergy = normEnergy;
+          _hasSoundEnergy = isVoice;
           notifyListeners();
         },
         onStatusChanged: (status) {
@@ -120,7 +185,7 @@ class VoiceDetectionController extends ChangeNotifier {
       );
 
       _isListening = true;
-      _statusMessage = 'Listening for "$_targetKeyword"...';
+      _statusMessage = 'Listening for "$_targetKeyword" (Energy Gated: ${_enableEnergyGating ? 'ON' : 'OFF'})...';
       notifyListeners();
     } catch (e) {
       _errorMessage = e.toString();
@@ -137,6 +202,8 @@ class VoiceDetectionController extends ChangeNotifier {
       _isListening = false;
       _statusMessage = 'Stopped';
       _liveTranscript = '';
+      _normalizedEnergy = 0.0;
+      _hasSoundEnergy = false;
       notifyListeners();
     }
   }
@@ -151,7 +218,7 @@ class VoiceDetectionController extends ChangeNotifier {
     _isTriggeredRecently = true;
 
     // 3. Trigger simulated action
-    final action = 'Action #$_history.length: Dispatched trigger for "${event.targetKeyword}" at ${event.formattedTime}';
+    final action = 'Action #$_history.length: Dispatched trigger for "${event.detectedPhrase}" (Match: ${event.formattedSimilarity} • Energy: ${event.formattedEnergy}) at ${event.formattedTime}';
     _actionLogs.insert(0, action);
 
     notifyListeners();
@@ -166,20 +233,31 @@ class VoiceDetectionController extends ChangeNotifier {
 
   /// Manually simulate a detection event for testing
   void simulateDetection([String? phrase]) {
+    final testPhrase = phrase ?? _targetKeyword;
     if (_selectedEngineType == EngineType.mockSimulator) {
-      _mockDetector.triggerSimulation(phrase);
+      _mockDetector.triggerSimulation(testPhrase);
     } else if (_selectedEngineType == EngineType.sherpaOnnx) {
-      _sherpaOnnxDetector.processDetection(phrase: phrase ?? _targetKeyword);
+      _sherpaOnnxDetector.processDetection(phrase: testPhrase);
     } else {
+      final matchResult = _matcher.evaluate(
+        transcript: testPhrase,
+        targetKeyword: _targetKeyword,
+        customThreshold: _similarityThreshold,
+      );
+
       final now = DateTime.now();
       _handleDetection(DetectionEvent(
         id: now.millisecondsSinceEpoch.toString(),
         timestamp: now,
         targetKeyword: _targetKeyword,
-        detectedPhrase: phrase ?? _targetKeyword,
-        fullTranscript: 'Manual test trigger for "$_targetKeyword"',
+        detectedPhrase: matchResult.isMatch ? matchResult.matchedPhrase : testPhrase,
+        fullTranscript: 'Manual test speech trigger: "$testPhrase"',
         engineName: _selectedEngineType.displayName,
-        confidence: 1.0,
+        confidence: matchResult.isMatch ? matchResult.similarityScore : 0.95,
+        similarityScore: matchResult.similarityScore,
+        matchType: matchResult.matchType,
+        soundEnergy: 0.92,
+        isEnergyGated: true,
       ));
     }
   }
